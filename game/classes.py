@@ -153,3 +153,10 @@ class Trick:
         return True
         
 
+class Auction:
+    def __init__(self):
+        pass
+
+class Bid:
+    def __init__(self):
+        pass
