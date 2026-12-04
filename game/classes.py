@@ -1,4 +1,11 @@
-from game.exceptions import DoubleValueException, TrickCountException
+from dataclasses import dataclass
+
+from game.exceptions import (
+    BiddingEndException,
+    BiddingException,
+    DoubleValueException,
+    TrickCountException,
+)
 
 
 class Card:
@@ -9,6 +16,23 @@ class Card:
     def __repr__(self) -> str:
         return str(self.cost) + ("C" if self.suit == 0 else "D" if self.suit == 1 else "H" if self.suit == 2 else "S")
 
+class Pass:
+    pass
+
+class Double:
+    pass
+
+class Redouble:
+    pass
+
+@dataclass(frozen=True)
+class BidContract:
+    level: int
+    suit: int
+    def __gt__(self, other):
+        return self.level*5 + self.suit > other.level*5 + other.suit
+    def is_valid(self):
+        return 0 <= self.suit <= 4 and 1 <= self.level <= 7
 
 class Contract:
     def __init__(self, level: int, suit: int, double: int, vul: bool) -> None:
@@ -151,12 +175,53 @@ class Trick:
         self.cards[self.current] = card
         self.current = (self.current + 1) % 4
         return True
-        
+
+Bid = Pass | Double | Redouble | BidContract
 
 class Auction:
-    def __init__(self):
-        pass
+    bids: list[Bid]
 
-class Bid:
     def __init__(self):
-        pass
+        self.bids = []
+
+    def is_end(self) -> bool:
+        if len(self.bids)<=3:
+            return False
+        if len(self.bids) == 4 and len([item for item in self.bids if isinstance(item, Pass)]) == 4:
+            return True
+        return len([item for item in self.bids[-3:] if isinstance(item, Pass)]) == 3
+
+    def last_call(self):
+        x = [item for item in self.bids[-min(len(self.bids), 4):] if not isinstance(item, Pass)]
+        if len(x) < 1:
+            return None
+        return x[-1]
+
+    def last_contract(self):
+            x = [item for item in self.bids[-min(len(self.bids), 4):] if isinstance(item, BidContract)]
+            if len(x) < 1:
+                return None
+            return x[-1]
+
+    def last_bid(self, n=1):
+        return self.bids[-n] if len(self.bids) >= n else None
+
+    def bid_gt_last_contract(self, bid: Bid) -> bool:
+        lc = self.last_contract()
+        if lc is None:
+            return True
+        return bid > self.last_contract()
+
+    def __check_bid(self, bid: Bid) -> bool:
+        if isinstance(bid, Pass): return True
+        if isinstance(bid, Double) and isinstance(self.last_call(), BidContract): return True
+        if isinstance(bid, Redouble) and isinstance(self.last_call(), Double): return True
+        return isinstance(bid, BidContract) and bid.is_valid() and self.bid_gt_last_contract(bid)
+
+    def bid(self, bid: Bid):
+        if self.is_end():
+            raise BiddingEndException()
+        if self.__check_bid(bid):
+            self.bids.append(bid)
+        else:
+            raise BiddingException()

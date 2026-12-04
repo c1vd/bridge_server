@@ -14,3 +14,11 @@ class DoubleValueException(Exception):
 class TrickCountException(Exception):
     def __init__(self) -> None:
         super().__init__("Trick count is incorrect")
+
+class BiddingEndException(Exception):
+    def __init__(self) -> None:
+            super().__init__("Bidding is over")
+
+class BiddingException(Exception):
+    def __init__(self) -> None:
+            super().__init__("Exception in bidding except bidding end")
