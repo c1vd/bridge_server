@@ -42,6 +42,18 @@ class Contract:
         self.vul = vul
 
     def process_cost(self, tricks: int) -> int:
+        """Посчитать стоимость контракта
+
+        Args:
+            tricks (int): количество взятых взяток
+
+        Raises:
+            DoubleValueException: Значение контры невозможное(не входит в [0, 1, 2])
+            TrickCountException: Невозможное количество взяток(меньше 0 или больше 13)
+
+        Returns:
+            int: _description_
+        """
         if self.double not in [0, 1, 2]:
             raise DoubleValueException()
         if not (0 <= tricks <= 13):
@@ -185,40 +197,88 @@ class Auction:
         self.bids = []
 
     def is_end(self) -> bool:
+        """Проверяет, закончился ли уже аукцион
+
+        Returns:
+            bool: True - да, False - нет
+        """
         if len(self.bids)<=3:
             return False
         if len(self.bids) == 4 and len([item for item in self.bids if isinstance(item, Pass)]) == 4:
             return True
         return len([item for item in self.bids[-3:] if isinstance(item, Pass)]) == 3
 
-    def last_call(self):
+    def last_call(self) -> Bid | None:
+        """Определяет последнюю значащую заявку(не Pass)
+
+        Returns:
+            Bid | None: None, если заявок таких нет, Bid в противном случае
+        """
         x = [item for item in self.bids[-min(len(self.bids), 4):] if not isinstance(item, Pass)]
         if len(x) < 1:
             return None
         return x[-1]
 
-    def last_contract(self):
-            x = [item for item in self.bids[-min(len(self.bids), 4):] if isinstance(item, BidContract)]
-            if len(x) < 1:
-                return None
-            return x[-1]
+    def last_contract(self) -> BidContract | None:
+        """Возвращает последний контракт(BidContract)
 
-    def last_bid(self, n=1):
+        Returns:
+            BidContract | None: None, если нет контракта, BidContract в ином случае
+        """
+        x = [item for item in self.bids[-min(len(self.bids), 8):] if isinstance(item, BidContract)]
+        if len(x) < 1:
+             return None
+        return x[-1]
+
+    def last_bid(self, n=1) -> Bid | None:
+        """Возвращает ставку, стоящую на позиции n от конца
+
+        Args:
+            n (int, optional): Индекс с конца(начинается с 1). Defaults to 1.
+
+        Returns:
+            Bid | None: None, если такой заявки нет, в ином случае Bid
+        """
         return self.bids[-n] if len(self.bids) >= n else None
 
-    def bid_gt_last_contract(self, bid: Bid) -> bool:
+    def bid_gt_last_contract(self, bid: BidContract) -> bool:
+        """Больше ли контракт из аргумента, чем последний контракт
+
+        Args:
+            bid (BidContract): Контракт
+
+        Returns:
+            bool: Да/Нет
+        """
         lc = self.last_contract()
         if lc is None:
             return True
         return bid > self.last_contract()
 
     def __check_bid(self, bid: Bid) -> bool:
+        """Проверка, можно ли сейчас делать такую заявку, не учитывает, что аукцион мог закончиться
+
+        Args:
+            bid (Bid): Заявка
+
+        Returns:
+            bool: Да/Нет
+        """
         if isinstance(bid, Pass): return True
         if isinstance(bid, Double) and isinstance(self.last_call(), BidContract): return True
         if isinstance(bid, Redouble) and isinstance(self.last_call(), Double): return True
         return isinstance(bid, BidContract) and bid.is_valid() and self.bid_gt_last_contract(bid)
 
     def bid(self, bid: Bid):
+        """Сделать заявку
+
+        Args:
+            bid (Bid): Заявка
+
+        Raises:
+            BiddingEndException: Аукцион закончился
+            BiddingException: Заявка неправильная
+        """
         if self.is_end():
             raise BiddingEndException()
         if self.__check_bid(bid):
